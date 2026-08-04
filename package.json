@@ -1,0 +1,22 @@
+{
+  "name": "stream-token-clock",
+  "version": "0.1.0",
+  "description": "Derives time to first token and inter token latency from a raw streaming chunk log: the first frame is not the first token, one frame is not one token, and usage arrives after the last content chunk.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": { "build": "tsc", "prepack": "npm run build", "test": "vitest run" },
+  "keywords": ["llm", "streaming", "latency", "ttft", "sse", "observability", "tokens"],
+  "author": "Nick Raddon",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/nradawg/stream-token-clock.git" },
+  "engines": { "node": ">=18" },
+  "devDependencies": { "@types/node": "^26.1.2", "typescript": "^5.5.0", "vitest": "^2.0.0" }
+}
