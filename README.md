@@ -23,6 +23,26 @@ result.naive.outputTokensIfClosedOnLastContent;   // 0
 
 Zero runtime dependencies. OpenAI style chunks and Anthropic style events are understood out of the box; anything else goes through an `adapt` function.
 
+## Wrapping a live stream
+
+`clockStream` wraps any async iterable of provider events (an SDK stream, or your own SSE reader), passes every event through unchanged, and stamps each one on arrival, so there is no log to build by hand.
+
+```ts
+import { clockStream } from 'stream-token-clock';
+
+const requestAt = performance.now();                 // before the request goes out
+const stream = clockStream(await client.messages.create({ ...params, stream: true }), { requestAt });
+
+for await (const event of stream) handle(event);     // same events, same order
+
+const result = stream.analyze({ countTokens: providerTokenizer });
+result.timing.timeToFirstTokenMs;
+result.tokens.decodeTokensPerSecond;
+stream.log();                                        // the StreamLog, if you want to store it
+```
+
+Pass `requestAt` whenever the SDK only returns the stream after the response headers arrive; without it the mark is taken when `clockStream` is called. Anthropic Messages events, OpenAI Chat Completions chunks, and OpenAI Responses events (`response.output_text.delta`, `response.completed` and the rest) are all read directly. For Chat Completions, ask for `stream_options: { include_usage: true }` or supply `countTokens`.
+
 ## The first frame is not the first token
 
 ```ts
