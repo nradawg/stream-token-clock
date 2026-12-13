@@ -342,11 +342,65 @@ function classifyEventStream(
 
     case 'error': {
       const error = frame['error'];
-      const message = isObject(error) ? (asString(error['message']) ?? 'unknown') : 'unknown';
+      // Anthropic nests the message under error; the Responses API puts it at the top level.
+      const message = isObject(error)
+        ? (asString(error['message']) ?? 'unknown')
+        : (asString(frame['message']) ?? 'unknown');
       return make('terminal', '', { error: message });
     }
 
     default:
+      if (type.startsWith('response.')) return classifyResponsesEvent(type, frame, raw, index);
       throw unrecognized(raw, index, `unknown event type ${type}`);
+  }
+}
+
+/** OpenAI Responses API stream events, which are typed like Anthropic's but named `response.*`. */
+function classifyResponsesEvent(
+  type: string,
+  frame: Record<string, unknown>,
+  raw: unknown,
+  index: number,
+): ClassifiedFrame {
+  const delta = asString(frame['delta']) ?? '';
+  switch (type) {
+    case 'response.output_text.delta':
+    case 'response.refusal.delta':
+      return make('content', delta);
+    case 'response.reasoning_text.delta':
+    case 'response.reasoning_summary_text.delta':
+      return make('reasoning', delta);
+    case 'response.function_call_arguments.delta':
+      return make('toolArguments', delta);
+    case 'response.created':
+    case 'response.in_progress':
+    case 'response.queued':
+    case 'response.output_item.added':
+    case 'response.content_part.added':
+      return make('prelude');
+    case 'response.completed':
+    case 'response.incomplete': {
+      // The totals ride on the closing event, after every text delta, which is
+      // the same late usage shape as the chat completions usage chunk.
+      const response = frame['response'];
+      const usage = isObject(response) ? readUsage(response['usage'], index) : null;
+      const status = (isObject(response) ? asString(response['status']) : null) ?? type.slice(9);
+      return usage
+        ? make('usage', '', { usage, finishReason: status })
+        : make('terminal', '', { finishReason: status });
+    }
+    case 'response.failed': {
+      const response = frame['response'];
+      const error = isObject(response) ? response['error'] : null;
+      const message = isObject(error) ? (asString(error['message']) ?? 'unknown') : 'unknown';
+      return make('terminal', '', { error: message });
+    }
+    default:
+      // A `.done` event repeats text that already arrived as deltas, so it is
+      // structure. An unknown `.delta` might carry tokens, and that is not guessed.
+      if (type.endsWith('.delta')) {
+        throw unrecognized(raw, index, `unknown Responses delta event ${type}`);
+      }
+      return make('control');
   }
 }

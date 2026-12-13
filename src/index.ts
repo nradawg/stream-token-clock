@@ -82,3 +82,5 @@ export {
   type TokenFrame,
   type TokenReport,
 } from './clock.js';
+
+export { clockStream, type ClockStreamOptions, type ClockedStream } from './live.js';
